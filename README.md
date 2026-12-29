@@ -191,7 +191,7 @@ mathutil.Divide(10, 0)  // 0 (no panic)
 | `GaussianNB` | Classification | — (parameter-free) |
 | `MultinomialNB` | Classification | Alpha (Laplace smoothing) |
 
-**Infrastructure:** Dataset (CSV loading, train/test split), Preprocessing (MinMaxScale, StandardScale), Encoding (OneHot, Label), Metrics (Accuracy, Precision, Recall, F1, MSE, RMSE, MAE, R², ConfusionMatrix), K-Fold Cross Validation.
+**Infrastructure:** Dataset (CSV loading, train/test split), Preprocessing (MinMaxScale, StandardScale), Encoding (OneHot, Label), Metrics (Accuracy, Precision, Recall, F1, ROC AUC, LogLoss, MSE, RMSE, MAE, R², ConfusionMatrix), K-Fold Cross Validation.
 
 ### Benchmarks
 
@@ -232,6 +232,16 @@ clf.Fit(xTrain, yTrain)
 predictions := clf.Predict(xTest)
 fmt.Println("Accuracy:", ml.Accuracy(yTest, predictions))
 fmt.Println("F1:", ml.F1Score(yTest, predictions, 1.0))
+```
+
+For binary classification, pass scores rather than predicted labels to
+`ROCAUCScore`. For `LogLoss`, use probabilities for class 1:
+
+```go
+labels := []float64{0, 0, 1, 1}
+prob := []float64{0.1, 0.4, 0.35, 0.8}
+fmt.Println(ml.ROCAUCScore(labels, prob)) // 0.75
+fmt.Printf("%.3f\n", ml.LogLoss(labels, prob)) // 0.472
 ```
 
 ### Clustering (K-Means)
