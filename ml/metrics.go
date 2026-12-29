@@ -1,6 +1,9 @@
 package ml
 
-import "math"
+import (
+	"math"
+	"sort"
+)
 
 // Accuracy computes the fraction of correct predictions.
 func Accuracy(yTrue, yPred []float64) float64 {
@@ -47,6 +50,69 @@ func F1Score(yTrue, yPred []float64, positiveClass float64) float64 {
 		return 0
 	}
 	return 2 * p * r / (p + r)
+}
+
+// ROCAUCScore returns the area under the ROC curve for binary labels (0 or 1).
+// Higher scores rank class 1 first. Tied scores share a threshold. The result
+// is zero if either class is absent, and NaN for mismatched lengths, invalid
+// labels or NaN scores.
+func ROCAUCScore(yTrue, yScore []float64) float64 {
+	if len(yTrue) != len(yScore) {
+		return math.NaN()
+	}
+	order := make([]int, len(yTrue))
+	for i, label := range yTrue {
+		if (label != 0 && label != 1) || math.IsNaN(yScore[i]) {
+			return math.NaN()
+		}
+		order[i] = i
+	}
+	sort.Slice(order, func(i, j int) bool {
+		return yScore[order[i]] > yScore[order[j]]
+	})
+
+	// Integrate in counts, normalizing once both class totals are known.
+	var area, tp, fp, prevTP, prevFP float64
+	for i, idx := range order {
+		if yTrue[idx] == 1 {
+			tp++
+		} else {
+			fp++
+		}
+		if i+1 == len(order) || yScore[idx] != yScore[order[i+1]] {
+			area += (fp - prevFP) * (tp + prevTP) / 2
+			prevTP, prevFP = tp, fp
+		}
+	}
+	if tp == 0 || fp == 0 {
+		return 0
+	}
+	return area / (tp * fp)
+}
+
+// LogLoss returns mean binary cross-entropy in natural log units. yProb holds
+// probabilities for class 1. The probability assigned to the true class is
+// clipped to [1e-15, 1-1e-15]. Empty inputs return zero; mismatched lengths,
+// labels other than 0 or 1, and NaN probabilities return NaN.
+func LogLoss(yTrue, yProb []float64) float64 {
+	if len(yTrue) != len(yProb) {
+		return math.NaN()
+	}
+	if len(yTrue) == 0 {
+		return 0
+	}
+	const eps = 1e-15
+	var loss float64
+	for i, label := range yTrue {
+		p := yProb[i]
+		if label == 0 {
+			p = 1 - p
+		} else if label != 1 {
+			return math.NaN()
+		}
+		loss -= math.Log(max(eps, min(1-eps, p)))
+	}
+	return loss / float64(len(yTrue))
 }
 
 // ConfusionMatrix returns a map with keys "tp", "fp", "tn", "fn" for
